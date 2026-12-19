@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { ref, computed, onMounted } from 'vue'
+  import { ref, computed, onMounted, nextTick } from 'vue'
   import { actions } from 'astro:actions'
 
   defineOptions({ name: 'SurveyForm' })
@@ -176,7 +176,12 @@
   }
 
   // ── Cancel ─────────────────────────────────────────────────────
-  function requestCancel() { showCancelModal.value = true }
+  // Focus inside the dialog so Esc and Tab work from the keyboard
+  const keepGoingBtn = ref<HTMLButtonElement | null>(null)
+  function requestCancel() {
+    showCancelModal.value = true
+    nextTick(() => keepGoingBtn.value?.focus())
+  }
   function dismissCancel()  { showCancelModal.value = false }
 
   async function confirmCancel() {
@@ -225,35 +230,29 @@
 </script>
 
 <template>
-  <div class="min-h-screen bg-flutter-bg text-slate-200 font-syne flex items-center justify-center px-4 py-16">
+  <div class="min-h-dvh px-4 py-12 sm:py-16 flex justify-center items-start sm:items-center">
 
-    <!-- ── Cancel confirmation modal ── -->
+    <!-- Cancel confirmation dialog -->
     <Transition name="modal">
       <div v-if="showCancelModal" class="fixed inset-0 z-50 flex items-center justify-center px-4"
         @keydown.esc="dismissCancel">
-        <div class="absolute inset-0 bg-flutter-bg/80 backdrop-blur-sm" @click="dismissCancel"></div>
-        <div class="relative z-10 w-full max-w-sm border border-flutter-blue/15 rounded-2xl bg-flutter-card p-8 shadow-2xl">
-          <div class="mx-auto mb-5 w-12 h-12 rounded-full flex items-center justify-center bg-red-500/10 border border-red-500/20">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-              <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
-          </div>
-          <h3 class="font-syne font-bold text-white text-lg text-center mb-2">Cancel survey?</h3>
-          <p class="text-slate-400 text-sm text-center leading-relaxed mb-7">
-            This will delete your current session and all answers you've entered so far. This action cannot be undone.
+        <div class="absolute inset-0 bg-bg/80" @click="dismissCancel"></div>
+        <div role="alertdialog" aria-modal="true" aria-labelledby="cancel-title" aria-describedby="cancel-desc"
+          class="dialog relative w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-[0_24px_64px_rgb(0_0_0/0.5)]">
+          <h3 id="cancel-title" class="text-lg font-medium text-fg">Cancel the survey?</h3>
+          <p id="cancel-desc" class="mt-2 text-sm leading-[1.6] text-fg-2">
+            This deletes your session and every answer you've entered so far. It can't be undone.
           </p>
-          <div class="flex gap-3">
-            <button @click="dismissCancel"
-              class="cursor-pointer flex-1 py-2.5 rounded-xl font-mono text-sm tracking-widest border border-flutter-blue/20 text-slate-400 hover:border-flutter-blue/40 hover:text-slate-200 transition-all duration-150">
+          <div class="mt-6 flex gap-3">
+            <button ref="keepGoingBtn" @click="dismissCancel" class="btn btn-secondary flex-1 h-10 text-sm">
               Keep going
             </button>
             <button @click="confirmCancel" :disabled="cancelling"
-              class="cursor-pointer flex-1 py-2.5 rounded-xl font-mono text-sm tracking-widest bg-red-500/15 border border-red-500/30 text-red-400 hover:bg-red-500/25 hover:border-red-500/50 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150 inline-flex items-center justify-center gap-2">
-              <svg v-if="cancelling" class="animate-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+              class="btn flex-1 h-10 text-sm border border-danger/30 bg-danger/15 text-[#ff8589] hover:bg-danger/25 disabled:opacity-60">
+              <svg v-if="cancelling" class="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-6.219-8.56" />
               </svg>
-              {{ cancelling ? 'Cancelling…' : 'Yes, cancel' }}
+              {{ cancelling ? 'Cancelling…' : 'Cancel survey' }}
             </button>
           </div>
         </div>
@@ -261,202 +260,182 @@
     </Transition>
 
     <!-- Loading -->
-    <div v-if="loading" class="text-center">
-      <div class="w-10 h-10 border-2 border-flutter-teal border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-      <p class="font-mono text-sm text-slate-500 tracking-widest">LOADING SURVEY…</p>
+    <div v-if="loading" class="self-center text-center" role="status">
+      <div class="size-6 mx-auto rounded-full border-2 border-accent border-t-transparent animate-spin"></div>
+      <p class="mt-4 font-mono text-xs text-fg-3">Loading survey</p>
     </div>
 
     <!-- Global error -->
-    <div v-else-if="error && !questions.length" class="text-center max-w-sm">
-      <p class="text-red-400 font-mono text-sm">{{ error }}</p>
-    </div>
+    <p v-else-if="error && !questions.length" role="alert" class="self-center max-w-sm text-center text-sm text-danger">
+      {{ error }}
+    </p>
 
     <!-- Survey -->
     <div v-else class="w-full max-w-2xl">
 
       <!-- Header -->
-      <div class="mb-8 flex items-start justify-between gap-4">
-        <div class="flex-1 text-center">
-          <span class="font-mono text-[.7rem] tracking-[.14em] uppercase text-flutter-teal border border-flutter-teal/30 bg-flutter-teal/[.07] px-4 py-1.5 rounded-full">
-            State of Flutter · 2026
-          </span>
-          <p class="font-mono text-xs text-slate-500 mt-4 tracking-wider">
-            Question {{ currentStep + 1 }} of {{ questions.length }}
-          </p>
-        </div>
+      <header class="flex items-center justify-between gap-4">
+        <span class="flex items-baseline gap-2">
+          <span class="text-[15px] font-medium text-fg">State of Flutter</span>
+          <span class="font-mono text-xs text-fg-3">2026</span>
+        </span>
         <button @click="requestCancel"
-          class="cursor-pointer mt-0.5 flex items-center gap-1.5 font-mono text-[.68rem] tracking-widest uppercase text-slate-600 hover:text-red-400 transition-colors duration-150 px-2 py-1 rounded-lg hover:bg-red-500/5 shrink-0"
-          title="Cancel survey">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          class="cursor-pointer -mr-3 inline-flex items-center gap-2 h-9 px-3 rounded-lg text-sm text-fg-3 hover:text-fg hover:bg-raised transition-colors">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
           </svg>
           Cancel
         </button>
+      </header>
+
+      <!-- Category + counter -->
+      <div class="mt-10 flex items-center justify-between gap-4 font-mono text-xs text-fg-3">
+        <span>
+          {{ currentQuestion?.categoryName }}<template v-if="isOptional"><template v-if="currentQuestion?.categoryName"> · </template>Optional</template>
+        </span>
+        <span class="tabular-nums shrink-0" :aria-label="`Question ${currentStep + 1} of ${questions.length}`">
+          {{ String(currentStep + 1).padStart(2, '0') }} / {{ String(questions.length).padStart(2, '0') }}
+        </span>
       </div>
 
-      <!-- Progress bar -->
-      <div class="w-full h-1 bg-flutter-card rounded-full mb-10 overflow-hidden">
-        <div class="h-full rounded-full transition-all duration-500"
-          :style="{ width: progress + '%', background: 'linear-gradient(90deg, #01BAEF, #54C5F8)' }"></div>
+      <!-- Progress -->
+      <div class="mt-4 h-1 rounded-full bg-raised overflow-hidden" role="progressbar" aria-label="Survey progress"
+        :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress-fill h-full w-full origin-left rounded-full bg-accent"
+          :style="{ transform: `scaleX(${progress / 100})` }"></div>
       </div>
 
       <!-- Question card -->
-      <div v-if="currentQuestion" class="border border-flutter-blue/10 rounded-2xl bg-flutter-card p-8 shadow-xl">
+      <div v-if="currentQuestion" class="mt-6 rounded-2xl border border-line bg-surface p-6 sm:p-8">
 
-        <!-- Card top row: category + optional badge + skip -->
-        <div class="flex items-center justify-between gap-3 mb-5">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span v-if="currentQuestion.categoryName"
-              class="inline-block font-mono text-[.68rem] tracking-widest uppercase text-flutter-accent border border-flutter-accent/30 bg-flutter-accent/6 px-3 py-1 rounded-full">
-              {{ currentQuestion.categoryName }}
-            </span>
-            <span v-if="isOptional"
-              class="inline-block font-mono text-[.65rem] tracking-widest uppercase text-slate-500 border border-slate-700 bg-slate-800/50 px-2.5 py-1 rounded-full">
-              Optional
-            </span>
-          </div>
-          <button v-if="isOptional" @click="skip"
-            class="cursor-pointer shrink-0 inline-flex items-center gap-1.5 font-mono text-[.68rem] tracking-widest uppercase text-slate-500 hover:text-flutter-teal border border-slate-700 hover:border-flutter-teal/40 bg-transparent hover:bg-flutter-teal/5 px-3 py-1 rounded-full transition-all duration-150">
-            Skip
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 12h14M12 5l7 7-7 7"/>
-            </svg>
-          </button>
-        </div>
-
-        <!-- Question text -->
-        <h2 class="font-syne font-bold text-white text-xl leading-snug mb-6">
+        <h2 id="q-title" class="text-xl sm:text-[22px] font-medium leading-snug text-fg">
           {{ currentQuestion.text }}
         </h2>
 
-        <!-- ── Single ── -->
-        <div v-if="currentQuestion.type === 'single'" class="space-y-3">
+        <!-- Single -->
+        <div v-if="currentQuestion.type === 'single'" role="radiogroup" aria-labelledby="q-title" class="mt-6 space-y-1">
           <label v-for="option in parseOptions(currentQuestion.options)" :key="option"
-            class="flex items-center gap-3 cursor-pointer group">
+            class="min-h-11 py-2.5 px-3 flex items-center gap-3 rounded-lg cursor-pointer transition-colors"
+            :class="currentAnswer === option ? 'bg-raised text-fg' : 'text-fg-2 hover:bg-raised/60 hover:text-fg'">
             <input type="radio" :name="`q-${currentQuestion.id}`" :value="option"
               :checked="currentAnswer === option"
-              @change="setAnswer(currentQuestion.id, option)" class="hidden" />
-            <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all duration-150"
-              :class="currentAnswer === option
-                ? 'border-flutter-teal bg-flutter-teal'
-                : 'border-slate-600 group-hover:border-flutter-teal/60'">
-              <span v-if="currentAnswer === option" class="w-2 h-2 rounded-full bg-flutter-bg"></span>
+              @change="setAnswer(currentQuestion.id, option)" class="peer sr-only" />
+            <span class="size-[18px] rounded-full border flex items-center justify-center shrink-0 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+              :class="currentAnswer === option ? 'border-accent bg-accent' : 'border-fg-3/60'">
+              <span v-if="currentAnswer === option" class="size-1.5 rounded-full bg-bg"></span>
             </span>
-            <span class="text-sm transition-colors duration-150"
-              :class="currentAnswer === option ? 'text-white' : 'text-slate-400 group-hover:text-slate-200'">
-              {{ option }}
-            </span>
+            <span class="text-[15px]">{{ option }}</span>
           </label>
 
-          <!-- Other free-text input (single) -->
           <Transition name="slide-down">
-            <div v-if="isOtherOption(currentAnswer as string ?? '')" class="ml-8 mt-1">
+            <div v-if="isOtherOption(currentAnswer as string ?? '')" class="pt-2 pl-10">
               <input
                 type="text"
                 :value="otherInputs[currentQuestion.id] ?? ''"
                 @input="setOtherInput(currentQuestion.id, ($event.target as HTMLInputElement).value)"
-                placeholder="Please specify…"
+                placeholder="Please specify"
+                aria-label="Please specify"
                 autofocus
-                class="w-full bg-flutter-bg border border-flutter-teal/40 focus:border-flutter-teal outline-none rounded-xl px-4 py-2.5 text-sm text-slate-200 placeholder-slate-600 font-syne transition-colors duration-150"
+                class="w-full h-10 rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 text-[15px] text-fg placeholder:text-fg-3 transition-colors"
               />
             </div>
           </Transition>
         </div>
 
-        <!-- ── Multiple ── -->
-        <div v-else-if="currentQuestion.type === 'multiple'" class="space-y-3">
-          <p v-if="currentQuestion.maxSelection"
-            class="font-mono text-[.68rem] tracking-widest text-slate-500 uppercase mb-2">
+        <!-- Multiple -->
+        <div v-else-if="currentQuestion.type === 'multiple'" role="group" aria-labelledby="q-title">
+          <p v-if="currentQuestion.maxSelection" class="mt-2 text-sm text-fg-3">
             Select up to {{ currentQuestion.maxSelection }}
           </p>
-          <template v-for="option in parseOptions(currentQuestion.options)" :key="option">
-            <label class="flex items-center gap-3 cursor-pointer group">
-              <input type="checkbox" :value="option"
-                :checked="isChecked(currentQuestion.id, option)"
-                @change="toggleMultiple(currentQuestion.id, option, currentQuestion.maxSelection)"
-                class="hidden" />
-              <span class="w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-all duration-150"
-                :class="isChecked(currentQuestion.id, option)
-                  ? 'border-flutter-teal bg-flutter-teal'
-                  : 'border-slate-600 group-hover:border-flutter-teal/60'">
-                <svg v-if="isChecked(currentQuestion.id, option)" width="10" height="10" viewBox="0 0 12 12" fill="none">
-                  <path d="M2 6l3 3 5-5" stroke="#050E1A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </span>
-              <span class="text-sm transition-colors duration-150"
-                :class="isChecked(currentQuestion.id, option) ? 'text-white' : 'text-slate-400 group-hover:text-slate-200'">
-                {{ option }}
-              </span>
-            </label>
+          <div class="mt-6 space-y-1">
+            <template v-for="option in parseOptions(currentQuestion.options)" :key="option">
+              <label class="min-h-11 py-2.5 px-3 flex items-center gap-3 rounded-lg cursor-pointer transition-colors"
+                :class="isChecked(currentQuestion.id, option) ? 'bg-raised text-fg' : 'text-fg-2 hover:bg-raised/60 hover:text-fg'">
+                <input type="checkbox" :value="option"
+                  :checked="isChecked(currentQuestion.id, option)"
+                  @change="toggleMultiple(currentQuestion.id, option, currentQuestion.maxSelection)"
+                  class="peer sr-only" />
+                <span class="size-[18px] rounded-[5px] border flex items-center justify-center shrink-0 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+                  :class="isChecked(currentQuestion.id, option) ? 'border-accent bg-accent' : 'border-fg-3/60'">
+                  <svg v-if="isChecked(currentQuestion.id, option)" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                    <path d="M2.5 6.2l2.3 2.3 4.7-4.9" stroke="#070b12" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="text-[15px]">{{ option }}</span>
+              </label>
 
-            <!-- Other free-text input (multiple) -->
-            <Transition name="slide-down">
-              <div v-if="isOtherOption(option) && isChecked(currentQuestion.id, option)" class="ml-8">
-                <input
-                  type="text"
-                  :value="otherInputs[currentQuestion.id] ?? ''"
-                  @input="setOtherInput(currentQuestion.id, ($event.target as HTMLInputElement).value)"
-                  placeholder="Please specify…"
-                  autofocus
-                  class="w-full bg-flutter-bg border border-flutter-teal/40 focus:border-flutter-teal outline-none rounded-xl px-4 py-2.5 text-sm text-slate-200 placeholder-slate-600 font-syne transition-colors duration-150"
-                />
-              </div>
-            </Transition>
-          </template>
+              <Transition name="slide-down">
+                <div v-if="isOtherOption(option) && isChecked(currentQuestion.id, option)" class="pt-1 pb-2 pl-10">
+                  <input
+                    type="text"
+                    :value="otherInputs[currentQuestion.id] ?? ''"
+                    @input="setOtherInput(currentQuestion.id, ($event.target as HTMLInputElement).value)"
+                    placeholder="Please specify"
+                    aria-label="Please specify"
+                    autofocus
+                    class="w-full h-10 rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 text-[15px] text-fg placeholder:text-fg-3 transition-colors"
+                  />
+                </div>
+              </Transition>
+            </template>
+          </div>
         </div>
 
-        <!-- ── Yes / No ── -->
-        <div v-else-if="currentQuestion.type === 'yesNo'" class="flex gap-4">
+        <!-- Yes / No -->
+        <div v-else-if="currentQuestion.type === 'yesNo'" role="group" aria-labelledby="q-title" class="mt-6 grid grid-cols-2 gap-3">
           <button v-for="opt in ['Yes', 'No']" :key="opt"
             @click="setAnswer(currentQuestion.id, opt)"
-            class="cursor-pointer flex-1 py-3 rounded-xl font-mono text-sm tracking-widest border-2 transition-all duration-150"
+            :aria-pressed="currentAnswer === opt"
+            class="cursor-pointer h-12 rounded-[10px] border text-[15px] transition-colors"
             :class="currentAnswer === opt
-              ? 'border-flutter-teal bg-flutter-teal/15 text-flutter-teal'
-              : 'border-slate-700 text-slate-400 hover:border-flutter-teal/40 hover:text-slate-200'">
+              ? 'border-accent bg-accent/10 text-fg'
+              : 'border-line bg-raised/40 text-fg-2 hover:bg-raised hover:text-fg'">
             {{ opt }}
           </button>
         </div>
 
-        <!-- ── Open ── -->
-        <div v-else-if="currentQuestion.type === 'open'">
-          <textarea :value="(currentAnswer as string) ?? ''"
-            @input="setAnswer(currentQuestion.id, ($event.target as HTMLTextAreaElement).value)"
-            rows="4" placeholder="Your answer…"
-            class="w-full bg-flutter-bg border border-slate-700 focus:border-flutter-teal outline-none rounded-xl px-4 py-3 text-sm text-slate-200 placeholder-slate-600 font-syne resize-none transition-colors duration-150">
-          </textarea>
-        </div>
+        <!-- Open -->
+        <textarea v-else-if="currentQuestion.type === 'open'"
+          :value="(currentAnswer as string) ?? ''"
+          @input="setAnswer(currentQuestion.id, ($event.target as HTMLTextAreaElement).value)"
+          rows="4" placeholder="Your answer" aria-labelledby="q-title"
+          class="mt-6 w-full rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 py-3 text-[15px] leading-[1.6] text-fg placeholder:text-fg-3 resize-y transition-colors">
+        </textarea>
       </div>
 
       <!-- Inline submit error -->
-      <p v-if="error" class="font-mono text-xs text-red-400 text-center mt-4">{{ error }}</p>
+      <p v-if="error" role="alert" class="mt-4 text-center text-sm text-danger">{{ error }}</p>
 
       <!-- Navigation -->
-      <div class="flex items-center justify-between mt-6">
+      <div class="mt-6 flex items-center justify-between gap-3">
         <button @click="prev" :disabled="currentStep === 0"
-          class="cursor-pointer font-mono text-xs tracking-widest uppercase text-slate-500 hover:text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors px-4 py-2">
-          ← Back
-        </button>
-
-        <!-- Next -->
-        <button v-if="!isLast" @click="next" :disabled="!canAdvance"
-          class="cursor-pointer inline-flex items-center gap-2 font-mono font-bold text-sm tracking-widest px-8 py-3 rounded-full transition-all duration-200 disabled:opacity-30 disabled:cursor-not-allowed"
-          :style="canAdvance
-            ? 'background:linear-gradient(135deg,#01BAEF,#54C5F8);color:#050E1A;box-shadow:0 0 28px rgba(1,186,239,.35)'
-            : 'background:#0d2035;color:#6e90a8'">
-          Next →
-        </button>
-
-        <!-- Submit -->
-        <button v-else @click="submit" :disabled="!canAdvance || submitting"
-          class="cursor-pointer inline-flex items-center gap-2 font-mono font-bold text-sm tracking-widest px-8 py-3 rounded-full transition-all duration-200 disabled:opacity-30 disabled:cursor-not-allowed"
-          :style="canAdvance && !submitting
-            ? 'background:linear-gradient(135deg,#01BAEF,#54C5F8);color:#050E1A;box-shadow:0 0 28px rgba(1,186,239,.35)'
-            : 'background:#0d2035;color:#6e90a8'">
-          <svg v-if="submitting" class="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+          class="cursor-pointer -ml-3 inline-flex items-center gap-2 h-11 px-3 rounded-lg text-sm text-fg-2 hover:text-fg hover:bg-raised disabled:opacity-40 disabled:pointer-events-none transition-colors">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
-          {{ submitting ? 'Submitting…' : 'Submit Survey' }}
+          Back
         </button>
+
+        <div class="flex items-center gap-2">
+          <button v-if="isOptional" @click="skip"
+            class="cursor-pointer h-11 px-4 rounded-lg text-sm text-fg-2 hover:text-fg hover:bg-raised transition-colors">
+            Skip
+          </button>
+
+          <button v-if="!isLast" @click="next" :disabled="!canAdvance" class="btn btn-primary">
+            Next
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+          </button>
+
+          <button v-else @click="submit" :disabled="!canAdvance || submitting" class="btn btn-primary">
+            <svg v-if="submitting" class="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+            </svg>
+            {{ submitting ? 'Submitting…' : 'Submit answers' }}
+          </button>
+        </div>
       </div>
 
     </div>
@@ -464,36 +443,32 @@
 </template>
 
 <style scoped>
+.progress-fill {
+  transition: transform 500ms var(--ease-out);
+}
+
 .modal-enter-active,
 .modal-leave-active {
-  transition: opacity .2s ease;
+  transition: opacity 200ms var(--ease-out);
 }
-.modal-enter-active .relative,
-.modal-leave-active .relative {
-  transition: transform .2s ease, opacity .2s ease;
+.modal-enter-active .dialog,
+.modal-leave-active .dialog {
+  transition: transform 200ms var(--ease-out), opacity 200ms var(--ease-out);
 }
 .modal-enter-from,
 .modal-leave-to { opacity: 0; }
-.modal-enter-from .relative {
-  transform: scale(.95) translateY(8px);
+.modal-enter-from .dialog {
+  transform: translateY(8px) scale(0.98);
   opacity: 0;
 }
 
 .slide-down-enter-active,
 .slide-down-leave-active {
-  transition: all .2s ease;
-  overflow: hidden;
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
 }
 .slide-down-enter-from,
 .slide-down-leave-to {
   opacity: 0;
-  max-height: 0;
-  margin-top: 0;
-}
-.slide-down-enter-to,
-.slide-down-leave-from {
-  opacity: 1;
-  max-height: 80px;
-  margin-top: 0.25rem;
+  transform: translateY(-4px);
 }
 </style>
