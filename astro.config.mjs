@@ -1,6 +1,6 @@
 import cloudflare from '@astrojs/cloudflare';
 // @ts-check
-import { defineConfig } from 'astro/config';
+import { defineConfig, envField } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@astrojs/vue';
@@ -13,7 +13,13 @@ export default defineConfig({
       'process.env.POCKETBASE_URL': JSON.stringify(process.env.POCKETBASE_URL)
     }
   },
-  site: 'https://www.stateofflutter.dev',
+  site: 'https://state-of-flutter.dev',
+  env: {
+    schema: {
+      // Read at runtime from Cloudflare secrets (wrangler secret put) or .env in dev, never inlined in the bundle
+      PB_SUPERUSER_TOKEN: envField.string({ context: 'server', access: 'secret', optional: true }),
+    },
+  },
   output: 'server',
   adapter: cloudflare(),
   integrations: [
