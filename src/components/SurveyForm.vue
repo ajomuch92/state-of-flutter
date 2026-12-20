@@ -127,10 +127,24 @@
         delete o[questionId]
         otherInputs.value = o
       }
-    } else {
-      if (max !== null && current.length >= max) return
+    } else if (isNoneOption(option)) {
+      // Picking None replaces whatever was selected, including an "Other" write-in
+      setAnswer(questionId, [option])
+      const o = { ...otherInputs.value }
+      delete o[questionId]
+      otherInputs.value = o
+    } else if (!isOptionDisabled(questionId, option, max)) {
       setAnswer(questionId, [...current, option])
     }
+  }
+
+  // "None", "None yet"…: exclusive in multiple choice
+  const isNoneOption = (v: string) => /^none\b/i.test(v.trim())
+
+  function isOptionDisabled(questionId: string, option: string, max: number | null): boolean {
+    if (isChecked(questionId, option) || isNoneOption(option)) return false
+    const current = (answers.value[questionId] as string[]) ?? []
+    return current.some(isNoneOption) || (max !== null && current.length >= max)
   }
 
   function isChecked(questionId: string, option: string): boolean {
@@ -354,10 +368,13 @@
           </p>
           <div class="mt-6 space-y-1">
             <template v-for="option in parseOptions(currentQuestion.options)" :key="option">
-              <label class="min-h-11 py-2.5 px-3 flex items-center gap-3 rounded-lg cursor-pointer transition-colors"
-                :class="isChecked(currentQuestion.id, option) ? 'bg-raised text-fg' : 'text-fg-2 hover:bg-raised/60 hover:text-fg'">
+              <label class="min-h-11 py-2.5 px-3 flex items-center gap-3 rounded-lg transition-colors"
+                :class="isChecked(currentQuestion.id, option) ? 'bg-raised text-fg cursor-pointer'
+                  : isOptionDisabled(currentQuestion.id, option, currentQuestion.maxSelection) ? 'text-fg-3 opacity-50 cursor-not-allowed'
+                  : 'text-fg-2 hover:bg-raised/60 hover:text-fg cursor-pointer'">
                 <input type="checkbox" :value="option"
                   :checked="isChecked(currentQuestion.id, option)"
+                  :disabled="isOptionDisabled(currentQuestion.id, option, currentQuestion.maxSelection)"
                   @change="toggleMultiple(currentQuestion.id, option, currentQuestion.maxSelection)"
                   class="peer sr-only" />
                 <span class="size-[18px] rounded-[5px] border flex items-center justify-center shrink-0 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
