@@ -124,7 +124,8 @@ export const server = {
           type: q.type ?? "open",
           options: q.options ?? "[]",
           field: q.field ?? null,
-          maxSelection: q.maxSelection ?? null,
+          // PocketBase returns 0 for an empty number field; 0 means "no limit", not "pick none"
+          maxSelection: q.maxSelection || null,
           categoryName: q.expand?.field?.name ?? null,
           optional: q.optional ?? false
         }));
