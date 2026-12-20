@@ -2,9 +2,12 @@
 import Layout from "../layouts/Layout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
-import { isSurveyOpen, SURVEY_CLOSE_LABEL } from "../data/surveyWindow";
+import { getSurveyWindow } from "../data/settings";
+import { closeLabel, isSurveyOpen } from "../data/surveyWindow";
 
-const open = isSurveyOpen();
+const dates = await getSurveyWindow();
+const open = isSurveyOpen(dates);
+const SURVEY_CLOSE_LABEL = closeLabel(dates);
 
 const topics = [
   "State Management",
