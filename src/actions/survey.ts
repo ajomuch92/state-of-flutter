@@ -7,6 +7,23 @@ import { z } from "astro/zod";
 
 // ── Helpers ────────────────────────────────────────────────────
 
+/** The survey must exist and not be submitted yet; stops double submits and deleting finished surveys */
+async function assertPending(pb: ReturnType<typeof createPB>, surveyId: string) {
+  const survey = await pb
+    .collection("surveys")
+    .getOne<Surveys>(surveyId, { fields: "id,completed" })
+    .catch((e) => {
+      if (e?.status === 404) return null;
+      throw e;
+    });
+  if (!survey) {
+    throw new ActionError({ code: "NOT_FOUND", message: "Survey session not found." });
+  }
+  if (survey.completed) {
+    throw new ActionError({ code: "CONFLICT", message: "This survey was already submitted." });
+  }
+}
+
 function assertOpen() {
   if (!isSurveyOpen()) {
     throw new ActionError({ code: "FORBIDDEN", message: "The survey is closed." });
@@ -130,6 +147,7 @@ export const server = {
       assertOpen();
       try {
         const pb = createPB();
+        await assertPending(pb, surveyId);
         const batch = pb.createBatch();
         for (const { questionId, answer } of answers) {
           batch.collection("surveyAnswers").create({
@@ -142,6 +160,7 @@ export const server = {
         await batch.send();
         return { success: true, surveyId };
       } catch (e) {
+        if (e instanceof ActionError) throw e;
         pbError(e, "Failed to submit answers.");
       }
     },
@@ -157,10 +176,12 @@ export const server = {
     handler: async ({ surveyId }) => {
       try {
         const pb = createPB();
+        await assertPending(pb, surveyId);
         await pb.collection("surveys").delete(surveyId);
 
         return { success: true };
       } catch (e) {
+        if (e instanceof ActionError) throw e;
         pbError(e, "Failed to cancel survey.");
       }
     },
