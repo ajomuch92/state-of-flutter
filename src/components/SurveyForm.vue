@@ -175,7 +175,6 @@
       otherInputs.value = o
     }
     if (!isLast.value) currentStep.value++
-    else submit()
   }
 
   // ── Cancel ─────────────────────────────────────────────────────
@@ -203,7 +202,7 @@
 
   // ── Submit ─────────────────────────────────────────────────────
   async function submit() {
-    if (!surveyId.value || submitting.value || !canAdvance.value) return
+    if (!surveyId.value || submitting.value || !canAdvance.value || !captchaToken.value) return
     submitting.value = true
     error.value = null
 
