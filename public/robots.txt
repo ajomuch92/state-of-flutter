@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://stateofflutter.dev/sitemap-index.xml
+Sitemap: https://www.stateofflutter.dev/sitemap-index.xml

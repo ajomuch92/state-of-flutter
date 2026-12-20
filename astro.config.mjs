@@ -18,7 +18,7 @@ export default defineConfig({
   adapter: cloudflare(),
   integrations: [
     vue({ devtools: true }),
-    // Keep /results out of the sitemap while it is hidden; drop the filter once RESULTS_PUBLIC=true
-    sitemap({ filter: (page) => !page.includes('/results') }),
+    // /survey creates a record per visit; /results stays out while hidden (drop it once RESULTS_PUBLIC=true)
+    sitemap({ filter: (page) => !page.includes('/survey') && !page.includes('/results') }),
   ]
 });

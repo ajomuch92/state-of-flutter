@@ -1,0 +1,19 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+---
+
+<Layout title="Page not found">
+  <meta slot="head" name="robots" content="noindex" />
+  <SiteHeader />
+  <main class="max-w-lg mx-auto px-6 py-24 text-center">
+    <p class="font-mono text-xs text-fg-3">404</p>
+    <h1 class="mt-4 text-[clamp(2rem,6vw,2.5rem)] font-medium leading-[1.1] tracking-[-0.02em] text-fg">
+      This page doesn't exist
+    </h1>
+    <p class="mt-4 text-base leading-[1.6] text-fg-2">
+      The link may be broken or the page may have moved.
+    </p>
+    <a href="/" class="btn btn-secondary mt-8">Back to home</a>
+  </main>
+</Layout>

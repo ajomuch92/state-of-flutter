@@ -8,7 +8,7 @@ import type { Questions } from "../models/schemas";
 
 // Hidden until RESULTS_PUBLIC=true at build time; always visible in `astro dev` for previewing
 if (!import.meta.env.DEV && import.meta.env.RESULTS_PUBLIC !== "true") {
-  return new Response("Not found", { status: 404 });
+  return new Response(null, { status: 404 }); // empty 404 makes Astro render 404.astro
 }
 
 let respondents = 0;
