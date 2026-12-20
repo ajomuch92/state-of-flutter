@@ -3,6 +3,7 @@ import type { Questions, Surveys } from "../models/schemas";
 
 import { createPB } from "../data";
 import { isSurveyOpen } from "../data/surveyWindow";
+import { verifyTurnstile } from "../data/turnstile";
 import { z } from "astro/zod";
 
 // ── Helpers ────────────────────────────────────────────────────
@@ -21,6 +22,14 @@ async function assertPending(pb: ReturnType<typeof createPB>, surveyId: string) 
   }
   if (survey.completed) {
     throw new ActionError({ code: "CONFLICT", message: "This survey was already submitted." });
+  }
+}
+
+/** Rejects requests that didn't pass the Turnstile check, so scripts can't write answers or emails */
+async function assertHuman(token: string, request: Request) {
+  const ok = await verifyTurnstile(token, request.headers.get("cf-connecting-ip"));
+  if (!ok) {
+    throw new ActionError({ code: "FORBIDDEN", message: "We couldn't verify you're human. Please try again." });
   }
 }
 
@@ -142,9 +151,11 @@ export const server = {
           }),
         )
         .min(1),
+      turnstileToken: z.string().min(1).max(2048),
     }),
-    handler: async ({ surveyId, answers }) => {
+    handler: async ({ surveyId, answers, turnstileToken }, context) => {
       assertOpen();
+      await assertHuman(turnstileToken, context.request);
       try {
         const pb = createPB();
         await assertPending(pb, surveyId);
@@ -193,8 +204,10 @@ export const server = {
   subscribeToResults: defineAction({
     input: z.object({
       email: z.email().max(254),
+      turnstileToken: z.string().min(1).max(2048),
     }),
-    handler: async ({ email }) => {
+    handler: async ({ email, turnstileToken }, context) => {
+      await assertHuman(turnstileToken, context.request);
       try {
         const pb = createPB();
         await pb.collection("resultsSubscribers").create({ email: email.trim().toLowerCase() });

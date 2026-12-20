@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { ref, computed, onMounted, nextTick } from 'vue'
   import { actions } from 'astro:actions'
+  import Turnstile from './Turnstile.vue'
 
   defineOptions({ name: 'SurveyForm' })
 
@@ -32,6 +33,8 @@
   const cancelling      = ref(false)
   const showCancelModal = ref(false)
   const error           = ref<string | null>(null)
+  const captchaToken    = ref('')
+  const captcha         = ref<InstanceType<typeof Turnstile> | null>(null)
 
   // ── Computed ───────────────────────────────────────────────────
   const currentQuestion = computed(() => questions.value[currentStep.value])
@@ -216,8 +219,9 @@
       }).filter((a) => !!a.answer)
 
       const { data, error: submitErr } = await actions.submitAnswers({
-        surveyId: surveyId.value,
-        answers:  payload,
+        surveyId:       surveyId.value,
+        answers:        payload,
+        turnstileToken: captchaToken.value,
       })
 
       if (submitErr) throw new Error(submitErr.message)
@@ -225,6 +229,7 @@
     } catch (e: any) {
       error.value = e?.message ?? 'Failed to submit. Please try again.'
       submitting.value = false
+      captcha.value?.reset() // the token was spent on the failed attempt
     }
   }
 </script>
@@ -410,6 +415,9 @@
         </div>
       </div>
 
+      <!-- Human check, only before submitting -->
+      <Turnstile v-if="isLast" ref="captcha" v-model="captchaToken" class="mt-6 flex justify-center" />
+
       <!-- Inline submit error -->
       <p v-if="error" role="alert" class="mt-4 text-center text-sm text-danger">{{ error }}</p>
 
@@ -436,11 +444,11 @@
             </svg>
           </button>
 
-          <button v-else @click="submit" :disabled="!canAdvance || submitting" class="btn btn-primary">
+          <button v-else @click="submit" :disabled="!canAdvance || submitting || !captchaToken" class="btn btn-primary">
             <svg v-if="submitting" class="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
               <path d="M21 12a9 9 0 1 1-6.219-8.56" />
             </svg>
-            {{ submitting ? 'Submitting…' : 'Submit answers' }}
+            {{ submitting ? 'Submitting…' : captchaToken ? 'Submit answers' : 'Verifying…' }}
           </button>
         </div>
       </div>

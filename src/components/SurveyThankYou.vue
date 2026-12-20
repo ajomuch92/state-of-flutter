@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { actions, isInputError } from 'astro:actions'
+import Turnstile from './Turnstile.vue'
 
 defineProps<{ surveyId: string }>()
 
@@ -10,13 +11,16 @@ defineOptions({ name: 'SurveyThankYou' })
 const email   = ref('')
 const status  = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 const message = ref('')
+const captchaToken = ref('')
+const captcha = ref<InstanceType<typeof Turnstile> | null>(null)
 
 async function subscribe() {
   status.value = 'saving'
-  const { error } = await actions.subscribeToResults({ email: email.value.trim() })
+  const { error } = await actions.subscribeToResults({ email: email.value.trim(), turnstileToken: captchaToken.value })
   if (!error) { status.value = 'saved'; return }
   status.value  = 'error'
-  message.value = isInputError(error) ? 'Enter a valid email address.' : 'Your email could not be saved. Try again in a moment.'
+  message.value = isInputError(error) ? 'Enter a valid email address.' : error.message || 'Your email could not be saved. Try again in a moment.'
+  captcha.value?.reset() // the token was spent on the failed attempt
 }
 </script>
 
@@ -77,10 +81,11 @@ async function subscribe() {
             aria-describedby="results-email-error"
             class="flex-1 min-w-0 h-11 rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 text-[15px] text-fg placeholder:text-fg-3 transition-colors"
           />
-          <button type="submit" :disabled="status === 'saving' || !email.trim()" class="btn btn-secondary shrink-0">
+          <button type="submit" :disabled="status === 'saving' || !email.trim() || !captchaToken" class="btn btn-secondary shrink-0">
             {{ status === 'saving' ? 'Saving…' : 'Notify me' }}
           </button>
         </div>
+        <Turnstile v-if="status !== 'saved'" ref="captcha" v-model="captchaToken" class="mt-3 flex justify-center" />
         <p v-if="status === 'error'" id="results-email-error" role="alert" class="mt-2 text-sm text-danger">{{ message }}</p>
       </form>
 

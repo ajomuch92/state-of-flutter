@@ -18,6 +18,7 @@ export default defineConfig({
     schema: {
       // Read at runtime from Cloudflare secrets (wrangler secret put) or .env in dev, never inlined in the bundle
       PB_SUPERUSER_TOKEN: envField.string({ context: 'server', access: 'secret', optional: true }),
+      TURNSTILE_SECRET_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
     },
   },
   output: 'server',
