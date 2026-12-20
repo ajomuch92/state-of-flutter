@@ -120,8 +120,8 @@ export const server = {
         .array(
           z.object({
             questionId: z.string(),
-            /** Plain string for open/single/yesNo, JSON-serialized array for multiple */
-            answer: z.string(),
+            /** Plain string for open/single/yesNo, JSON-serialized array for multiple. Matches the PocketBase field max */
+            answer: z.string().max(500),
           }),
         )
         .min(1),

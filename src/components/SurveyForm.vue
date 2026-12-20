@@ -334,6 +334,7 @@
                 :value="otherInputs[currentQuestion.id] ?? ''"
                 @input="setOtherInput(currentQuestion.id, ($event.target as HTMLInputElement).value)"
                 placeholder="Please specify"
+                maxlength="100"
                 aria-label="Please specify"
                 autofocus
                 class="w-full h-10 rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 text-[15px] text-fg placeholder:text-fg-3 transition-colors"
@@ -371,6 +372,7 @@
                     :value="otherInputs[currentQuestion.id] ?? ''"
                     @input="setOtherInput(currentQuestion.id, ($event.target as HTMLInputElement).value)"
                     placeholder="Please specify"
+                    maxlength="100"
                     aria-label="Please specify"
                     autofocus
                     class="w-full h-10 rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 text-[15px] text-fg placeholder:text-fg-3 transition-colors"
@@ -395,12 +397,17 @@
         </div>
 
         <!-- Open -->
-        <textarea v-else-if="currentQuestion.type === 'open'"
-          :value="(currentAnswer as string) ?? ''"
-          @input="setAnswer(currentQuestion.id, ($event.target as HTMLTextAreaElement).value)"
-          rows="4" placeholder="Your answer" aria-labelledby="q-title"
-          class="mt-6 w-full rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 py-3 text-[15px] leading-[1.6] text-fg placeholder:text-fg-3 resize-y transition-colors">
-        </textarea>
+        <div v-else-if="currentQuestion.type === 'open'" class="mt-6">
+          <textarea
+            :value="(currentAnswer as string) ?? ''"
+            @input="setAnswer(currentQuestion.id, ($event.target as HTMLTextAreaElement).value)"
+            rows="4" maxlength="500" placeholder="Your answer" aria-labelledby="q-title" aria-describedby="q-count"
+            class="w-full rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 py-3 text-[15px] leading-[1.6] text-fg placeholder:text-fg-3 resize-y transition-colors">
+          </textarea>
+          <p id="q-count" class="mt-2 text-right font-mono text-xs tabular-nums text-fg-3">
+            {{ ((currentAnswer as string) ?? '').length }} / 500
+          </p>
+        </div>
       </div>
 
       <!-- Inline submit error -->
