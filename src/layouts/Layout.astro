@@ -40,6 +40,27 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     />
   </head>
   <body class="min-h-dvh">
+    <div class="cursor-glow" aria-hidden="true"></div>
     <slot />
+    <script>
+      // Moved with transform only, at most once per frame, so it never repaints the page
+      const glow = document.querySelector<HTMLElement>(".cursor-glow");
+      const fine = matchMedia("(hover: hover) and (pointer: fine)");
+      const still = matchMedia("(prefers-reduced-motion: reduce)");
+      let frame = 0;
+      if (glow) {
+        addEventListener("pointermove", (e) => {
+          if (e.pointerType !== "mouse" || !fine.matches || still.matches) return;
+          cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(() => {
+            glow.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+            glow.style.opacity = "1";
+          });
+        }, { passive: true });
+        document.documentElement.addEventListener("mouseleave", () => {
+          glow.style.opacity = "0";
+        });
+      }
+    </script>
   </body>
 </html>

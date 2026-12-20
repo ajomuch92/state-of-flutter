@@ -53,6 +53,21 @@
   }
 }
 
+/* Soft light that follows the mouse, behind the content */
+.cursor-glow {
+  position: fixed;
+  top: -320px;
+  left: -320px;
+  width: 640px;
+  height: 640px;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle, rgb(84 197 248 / 0.1), transparent 65%);
+  will-change: transform;
+  transition: opacity 300ms var(--ease-out);
+}
+
 @layer components {
   .btn {
     display: inline-flex;
