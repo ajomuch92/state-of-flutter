@@ -41,6 +41,24 @@ defineOptions({ name: 'SurveyThankYou' })
         <a href="/" class="btn btn-secondary">Back to home</a>
       </div>
 
+      <div class="mt-10 pt-8 border-t border-line">
+        <p class="text-sm leading-[1.6] text-fg-2">
+          State of Flutter is an independent side project. If you'd like to help keep it free and open, you can support it with a coffee.
+        </p>
+        <a
+          href="https://buymeacoffee.com/ajomuch92"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mt-4 inline-flex items-center gap-2 h-9 px-4 rounded-lg border border-amber/30 text-sm text-amber hover:bg-amber/10 transition-colors"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 2v2M14 2v2M6 2v2" />
+            <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" />
+          </svg>
+          Buy me a coffee
+        </a>
+      </div>
+
       <p class="mt-10 font-mono text-xs text-fg-3">
         Survey ID · <span class="select-all">{{ surveyId }}</span>
       </p>
