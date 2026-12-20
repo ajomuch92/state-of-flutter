@@ -3,11 +3,17 @@ import Layout from "../layouts/Layout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import { createPB } from "../data";
+import { getAdminPB } from "../data/admin";
+import { getSurveyWindow } from "../data/settings";
+import { areResultsPublished } from "../data/surveyWindow";
 import { aggregate, type CategoryResult, type RawQuestion } from "../data/aggregate";
 import type { Questions } from "../models/schemas";
 
-// Hidden until RESULTS_PUBLIC=true at build time; always visible in `astro dev` for previewing
-if (!import.meta.env.DEV && import.meta.env.RESULTS_PUBLIC !== "true") {
+// Public from resultsPublishAt (set in /admin); before that only admins (and `astro dev`) see a preview
+const dates = await getSurveyWindow();
+const published = areResultsPublished(dates);
+const preview = !published && (import.meta.env.DEV || (await getAdminPB(Astro.cookies)) !== null);
+if (!published && !preview) {
   return new Response(null, { status: 404 }); // empty 404 makes Astro render 404.astro
 }
 
@@ -54,8 +60,19 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(
 ---
 
 <Layout title="Results">
-  <meta slot="head" name="robots" content="noindex" />
+  {preview && <meta slot="head" name="robots" content="noindex" />}
   <SiteHeader />
+  {
+    preview && (
+      <p role="status" class="border-b border-line bg-raised px-6 py-3 text-center text-sm text-fg-2">
+        Preview · Only admins can see this page.{" "}
+        {dates.resultsPublishAt
+          ? `It goes public on ${dates.resultsPublishAt.toLocaleString("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC.`
+          : "No publishing date is set yet."}{" "}
+        <a href="/admin" class="text-fg underline underline-offset-4">Admin</a>
+      </p>
+    )
+  }
 
   <main class="max-w-6xl mx-auto px-6">
     <!-- Intro -->
@@ -78,7 +95,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(
           </p>
         )
       }
-      <p class="mt-4 max-w-[36rem] text-[15px] leading-[1.6] text-fg-2">
+      <p class="mt-4 max-w-xl text-[15px] leading-[1.6] text-fg-2">
         Every figure below comes straight from their answers. Shares are counted
         over the people who answered each question, since some questions were
         optional.

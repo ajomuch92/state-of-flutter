@@ -1,0 +1,156 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { POCKETBASE_URL } from "../../data";
+import { adminLogout, getAdminPB } from "../../data/admin";
+import { clearSurveyWindowCache, getSurveyWindow } from "../../data/settings";
+import { areResultsPublished, closeLabel, isSurveyOpen } from "../../data/surveyWindow";
+
+const pb = await getAdminPB(Astro.cookies);
+if (!pb) return Astro.redirect("/admin/login");
+
+// <input type="datetime-local"> has no time zone, so the form works in UTC on purpose
+const toInput = (d: Date | null) => (d ? d.toISOString().slice(0, 16) : "");
+const fromInput = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "").trim();
+  if (!s) return null;
+  const d = new Date(`${s}:00Z`);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+};
+
+let error = "";
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  if (form.get("intent") === "logout") {
+    adminLogout(Astro.cookies);
+    return Astro.redirect("/admin/login");
+  }
+
+  const closesAt = fromInput(form.get("surveyClosesAt"));
+  const publishAt = fromInput(form.get("resultsPublishAt"));
+  if (!closesAt) {
+    error = "Enter a valid closing date and time.";
+  } else if (publishAt === undefined) {
+    error = "Enter a valid publishing date and time, or leave it empty.";
+  } else {
+    try {
+      const data = { surveyClosesAt: closesAt.toISOString(), resultsPublishAt: publishAt?.toISOString() ?? "" };
+      const { items } = await pb.collection("settings").getList(1, 1, { sort: "created" });
+      if (items[0]) await pb.collection("settings").update(items[0].id, data);
+      else await pb.collection("settings").create(data);
+      clearSurveyWindowCache();
+      return Astro.redirect("/admin?saved=1"); // reload-safe
+    } catch (e) {
+      console.error("Saving settings failed", e);
+      error = "The dates could not be saved. Try again.";
+    }
+  }
+}
+
+const saved = Astro.url.searchParams.has("saved");
+const dates = await getSurveyWindow();
+const open = isSurveyOpen(dates);
+const published = areResultsPublished(dates);
+
+const count = async (collection: string, filter = "") =>
+  (await pb.collection(collection).getList(1, 1, { filter, fields: "id" })).totalItems;
+const [completed, started, subscribers] = await Promise.all([
+  count("surveys", "completed = true"),
+  count("surveys"),
+  count("resultsSubscribers"),
+]);
+
+const fmt = new Intl.NumberFormat("en-US");
+const fmtDate = (d: Date) =>
+  d.toLocaleString("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC";
+const stats = [
+  { label: "Completed answers", value: fmt.format(completed) },
+  { label: "Sessions started", value: fmt.format(started) },
+  { label: "Completion rate", value: started ? `${Math.round((completed / started) * 100)}%` : "–" },
+  { label: "Results email signups", value: fmt.format(subscribers) },
+];
+---
+
+<Layout title="Admin">
+  <meta slot="head" name="robots" content="noindex" />
+  <header class="border-b border-line">
+    <div class="max-w-4xl mx-auto h-16 px-6 flex items-center justify-between gap-6">
+      <a href="/" class="flex items-baseline gap-2">
+        <span class="text-[17px] font-medium text-fg">State of Flutter</span>
+        <span class="font-mono text-xs text-fg-3">Admin</span>
+      </a>
+      <form method="post">
+        <input type="hidden" name="intent" value="logout" />
+        <button type="submit" class="h-9 px-3 rounded-lg text-sm text-fg-2 hover:text-fg hover:bg-raised transition-colors cursor-pointer">
+          Sign out
+        </button>
+      </form>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-12 space-y-16">
+    <section aria-labelledby="overview">
+      <h1 id="overview" class="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-fg">Preliminary results</h1>
+      <p class="mt-2 text-sm text-fg-2">
+        Survey {open ? `open until ${closeLabel(dates)}` : `closed on ${closeLabel(dates)}`} ·
+        Results {published ? "public" : dates.resultsPublishAt ? `publish on ${fmtDate(dates.resultsPublishAt)}` : "not scheduled"}
+      </p>
+
+      <dl class="mt-8 grid grid-cols-2 md:grid-cols-4 border-y border-line">
+        {
+          stats.map((s) => (
+            <div class="py-6 pr-6">
+              <dt class="font-mono text-xs text-fg-3">{s.label}</dt>
+              <dd class="mt-2 text-2xl font-medium tabular-nums text-fg">{s.value}</dd>
+            </div>
+          ))
+        }
+      </dl>
+      <p class="mt-3 text-xs text-fg-3">Sessions started include people who left before submitting.</p>
+
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href="/results" class="btn btn-primary">See the results so far</a>
+        <a href={`${POCKETBASE_URL}/_/`} target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Open PocketBase</a>
+      </div>
+    </section>
+
+    <section aria-labelledby="dates" class="border-t border-line pt-12">
+      <h2 id="dates" class="text-xl font-medium text-fg">Dates</h2>
+      <p class="mt-2 text-sm leading-[1.6] text-fg-2 max-w-xl">
+        All times are UTC. To close at the end of a day everywhere on Earth, use 12:00 UTC of the next day, for example
+        2027-01-07 12:00 to close on January 6.
+      </p>
+
+      <form method="post" class="mt-8 grid sm:grid-cols-2 gap-6 max-w-2xl">
+        <div>
+          <label for="surveyClosesAt" class="block text-sm text-fg-2">Survey closes (UTC)</label>
+          <input
+            id="surveyClosesAt"
+            name="surveyClosesAt"
+            type="datetime-local"
+            required
+            value={toInput(dates.closesAt)}
+            class="mt-2 w-full h-11 rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 text-[15px] text-fg scheme-dark transition-colors"
+          />
+        </div>
+        <div>
+          <label for="resultsPublishAt" class="block text-sm text-fg-2">Results publish (UTC)</label>
+          <input
+            id="resultsPublishAt"
+            name="resultsPublishAt"
+            type="datetime-local"
+            value={toInput(dates.resultsPublishAt)}
+            aria-describedby="publish-help"
+            class="mt-2 w-full h-11 rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 text-[15px] text-fg scheme-dark transition-colors"
+          />
+          <p id="publish-help" class="mt-2 text-xs text-fg-3">Leave empty to keep the results private.</p>
+        </div>
+
+        <div class="sm:col-span-2 flex items-center gap-4">
+          <button type="submit" class="btn btn-primary">Save dates</button>
+          {saved && !error && <p role="status" class="text-sm text-fg-2">Saved</p>}
+          {error && <p role="alert" class="text-sm text-danger">{error}</p>}
+        </div>
+      </form>
+    </section>
+  </main>
+</Layout>
