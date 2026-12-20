@@ -1,0 +1,201 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { createPB } from "../data";
+import { aggregate, type CategoryResult, type RawQuestion } from "../data/aggregate";
+import type { Questions } from "../models/schemas";
+
+// Hidden until RESULTS_PUBLIC=true at build time; always visible in `astro dev` for previewing
+if (!import.meta.env.DEV && import.meta.env.RESULTS_PUBLIC !== "true") {
+  return new Response("Not found", { status: 404 });
+}
+
+let respondents = 0;
+let categories: CategoryResult[] = [];
+let failed = false;
+
+try {
+  const pb = createPB();
+  // shortcut: reads every answer on each request; fine for preview, but before going public
+  // set `export const prerender = true` (results are final) or move counts into a PocketBase view
+  const [questions, answers, surveys] = await Promise.all([
+    pb.collection("questions").getFullList<
+      Questions & { expand?: { field?: { name: string } } }
+    >({ expand: "field", sort: "created" }),
+    pb.collection("surveyAnswers").getFullList<{ questionId: string; answer: string }>({
+      fields: "questionId,answer",
+    }),
+    // Answers are only saved on submit, together with completed = true
+    pb.collection("surveys").getList(1, 1, { filter: "completed = true", fields: "id" }),
+  ]);
+
+  respondents = surveys.totalItems;
+  categories = aggregate(
+    questions.map(
+      (q): RawQuestion => ({
+        id: q.id,
+        text: q.text ?? "",
+        type: q.type ?? "open",
+        options: q.options ?? "",
+        category: q.expand?.field?.name ?? null,
+      }),
+    ),
+    answers,
+  );
+} catch (e) {
+  console.error("Failed to load results", e);
+  failed = true;
+}
+
+const fmt = new Intl.NumberFormat("en-US");
+const pad = (n: number) => String(n).padStart(2, "0");
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+---
+
+<Layout title="Results">
+  <meta slot="head" name="robots" content="noindex" />
+  <SiteHeader />
+
+  <main class="max-w-6xl mx-auto px-6">
+    <!-- Intro -->
+    <section class="pt-16 pb-12 lg:pt-24 border-b border-line">
+      <p class="font-mono text-xs text-fg-3">Results · 2026 edition</p>
+      <h1
+        class="mt-6 font-medium text-fg text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05] tracking-[-0.03em] max-w-[18ch]"
+      >
+        How Flutter developers build in 2026
+      </h1>
+      {
+        !failed && (
+          <p class="mt-8 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span class="text-[clamp(2.5rem,5vw,3.5rem)] font-medium leading-none tabular-nums text-accent">
+              {fmt.format(respondents)}
+            </span>
+            <span class="text-lg text-fg-2">
+              {respondents === 1 ? "developer answered" : "developers answered"}
+            </span>
+          </p>
+        )
+      }
+      <p class="mt-4 max-w-[36rem] text-[15px] leading-[1.6] text-fg-2">
+        Every figure below comes straight from their answers. Shares are counted
+        over the people who answered each question, since some questions were
+        optional.
+      </p>
+    </section>
+
+    {
+      failed ? (
+        <p role="alert" class="py-24 text-center text-sm text-danger">
+          The results could not be loaded. Try again in a moment.
+        </p>
+      ) : respondents === 0 ? (
+        <p class="py-24 text-center text-[15px] text-fg-2">
+          No answers yet. Results appear here once the first developers submit
+          the survey.
+        </p>
+      ) : (
+        <div class="py-16 grid lg:grid-cols-[220px_1fr] gap-16">
+          <!-- Contents -->
+          <nav aria-label="Sections" class="hidden lg:block">
+            <ol class="sticky top-8 space-y-1">
+              {categories.map((c, i) => (
+                <li>
+                  <a
+                    href={`#${slug(c.name)}`}
+                    class="flex items-baseline gap-3 py-1.5 text-sm text-fg-2 hover:text-fg transition-colors"
+                  >
+                    <span class="font-mono text-xs text-fg-3 tabular-nums">{pad(i + 1)}</span>
+                    {c.name}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+
+          <div class="space-y-24 min-w-0">
+            {categories.map((c, i) => (
+              <section id={slug(c.name)} class="scroll-mt-8">
+                <h2 class="flex items-baseline gap-4 text-[clamp(1.5rem,3vw,2rem)] font-medium leading-[1.15] tracking-[-0.02em] text-fg">
+                  <span class="font-mono text-sm text-fg-3 tabular-nums">{pad(i + 1)}</span>
+                  {c.name}
+                </h2>
+
+                <div class="mt-8 divide-y divide-line border-t border-line">
+                  {c.questions.map((q) => (
+                    <article class="py-10">
+                      <h3 class="text-lg font-medium leading-snug text-fg max-w-[48ch]">{q.text}</h3>
+                      <p class="mt-2 font-mono text-xs text-fg-3">
+                        {fmt.format(q.answered)} answered
+                        {q.type === "multiple" && " · several picks allowed, so shares add up to more than 100%"}
+                      </p>
+
+                      {q.answered === 0 ? (
+                        <p class="mt-6 text-sm text-fg-3">No answers to this question yet</p>
+                      ) : q.type === "yesNo" ? (
+                        <div class="mt-6 max-w-2xl">
+                          <div
+                            class="flex h-2 rounded-full overflow-hidden bg-raised"
+                            role="img"
+                            aria-label={q.options.map((o) => `${o.label} ${o.percent}%`).join(", ")}
+                          >
+                            <div class="bg-accent" style={`width:${q.options[0].percent}%`} />
+                            <div class="bg-fg-3/50" style={`width:${q.options[1].percent}%`} />
+                          </div>
+                          <div class="mt-3 flex justify-between text-sm">
+                            {q.options.map((o, j) => (
+                              <span class:list={[j === 0 ? "text-fg" : "text-fg-2"]}>
+                                {o.label}
+                                <span class="ml-2 font-mono text-xs tabular-nums text-fg-3">
+                                  {o.percent}% · {fmt.format(o.count)}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ) : q.type === "open" ? (
+                        <details class="mt-6 max-w-2xl group">
+                          <summary class="cursor-pointer w-fit text-sm text-fg-2 hover:text-fg transition-colors">
+                            Read {fmt.format(q.openAnswers.length)} answers
+                          </summary>
+                          <ul class="mt-4 max-h-96 overflow-y-auto divide-y divide-line border-y border-line">
+                            {q.openAnswers.map((a) => (
+                              <li class="py-3 text-[15px] leading-[1.6] text-fg-2 whitespace-pre-line">{a}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : (
+                        <ol class="mt-6 max-w-2xl space-y-4">
+                          {q.options.map((o, j) => (
+                            <li>
+                              <div class="flex items-baseline justify-between gap-4 text-[15px]">
+                                <span class:list={[j === 0 ? "text-fg" : "text-fg-2"]}>{o.label}</span>
+                                <span class="shrink-0 font-mono text-xs tabular-nums text-fg-3">
+                                  <span class:list={[j === 0 ? "text-fg" : "text-fg-2"]}>{o.percent}%</span>
+                                  {" · "}{fmt.format(o.count)}
+                                </span>
+                              </div>
+                              <div class="mt-2 h-1.5 rounded-full bg-raised overflow-hidden">
+                                <div
+                                  class:list={["h-full rounded-full", j === 0 ? "bg-accent" : "bg-fg-3/50"]}
+                                  style={`width:${o.percent}%`}
+                                />
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        </div>
+      )
+    }
+  </main>
+
+  <SiteFooter />
+</Layout>

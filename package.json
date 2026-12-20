@@ -9,6 +9,7 @@
     "preview:cloudflare": "npx astro build && npx wrangler dev",
     "astro": "astro",
     "generate-types": "wrangler types",
+    "test": "node --test src/data/aggregate.test.ts",
     "deploy:cloudflare": "npx astro build && npx wrangler deploy"
   },
   "dependencies": {
