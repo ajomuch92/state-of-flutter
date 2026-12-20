@@ -2,11 +2,10 @@
 import { ref } from 'vue'
 import SurveyForm     from './SurveyForm.vue'
 import SurveyThankYou from './SurveyThankYou.vue'
-// import SurveyResults  from './SurveyResults.vue'
 
 defineOptions({ name: 'SurveyApp' })
 
-type View = 'form' | 'thankyou' | 'results'
+type View = 'form' | 'thankyou'
 
 const view          = ref<View>('form')
 const completedSurveyId = ref('')
@@ -25,9 +24,5 @@ function onCompleted(surveyId: string) {
   <SurveyThankYou
     v-else-if="view === 'thankyou'"
     :survey-id="completedSurveyId"
-    @view-results="view = 'results'"
   />
-  <!-- <SurveyResults
-    v-else-if="view === 'results'"
-  /> -->
 </template>

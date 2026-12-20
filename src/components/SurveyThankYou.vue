@@ -1,6 +1,5 @@
 <script setup lang="ts">
 defineProps<{ surveyId: string }>()
-defineEmits<{ (e: 'viewResults'): void }>()
 
 defineOptions({ name: 'SurveyThankYou' })
 </script>
@@ -27,7 +26,7 @@ defineOptions({ name: 'SurveyThankYou' })
       </p>
 
       <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
-        <!-- <button @click="$emit('viewResults')" class="btn btn-primary">View results</button> -->
+        <!-- Uncomment once /results is public: <a href="/results" class="btn btn-secondary">See the results</a> -->
         <a
           href="https://twitter.com/intent/tweet?text=I+just+took+the+State+of+Flutter+2026+survey!+%23Flutter+%23Dart"
           target="_blank"

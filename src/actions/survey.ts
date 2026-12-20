@@ -1,5 +1,5 @@
 import { ActionError, defineAction } from "astro:actions";
-import type { Questions, SurveyAnswers, Surveys } from "../models/schemas";
+import type { Questions, Surveys } from "../models/schemas";
 
 import { createPB } from "../data";
 import { z } from "astro/zod";
@@ -153,53 +153,6 @@ export const server = {
         return { success: true };
       } catch (e) {
         pbError(e, "Failed to cancel survey.");
-      }
-    },
-  }),
-
-  /**
-   * Fetch aggregated results for a survey.
-   * Returns questions + all their answers so the client can compute stats.
-   */
-  getResults: defineAction({
-    input: z.object({
-      surveyId: z.string(),
-    }),
-    handler: async ({ surveyId }) => {
-      try {
-        const pb = createPB();
-        const [questions, answers] = await Promise.all([
-          pb
-            .collection("questions")
-            .getFullList<
-              Questions & { expand?: { field?: { id: string; name: string } } }
-            >({
-              expand: "field",
-              sort: "field,created",
-            }),
-          pb.collection("surveyAnswers").getFullList<SurveyAnswers>({
-            filter: `surveyId = "${surveyId}"`,
-          }),
-        ]);
-
-        return {
-          questions: questions.map((q) => ({
-            id: q.id,
-            text: q.text ?? "",
-            type: q.type ?? "open",
-            options: q.options ?? "[]",
-            field: q.field ?? null,
-            maxSelection: q.maxSelection ?? null,
-            categoryName: q.expand?.field?.name ?? null,
-          })),
-          answers: answers.map((a) => ({
-            id: a.id,
-            questionId: a.questionId ?? "",
-            answer: a.answer ?? "",
-          })),
-        };
-      } catch (e) {
-        pbError(e, "Failed to fetch results.");
       }
     },
   }),
