@@ -1,8 +1,33 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
 import SurveyApp from "../components/SurveyApp.vue";
+import { isSurveyOpen, SURVEY_CLOSE_LABEL } from "../data/surveyWindow";
+
+const open = isSurveyOpen();
 ---
 
-<Layout title="State of Flutter - Survey">
-  <SurveyApp client:load />
+<Layout title="Survey">
+  <!-- Each visit creates a survey record, so keep crawlers out -->
+  <meta slot="head" name="robots" content="noindex" />
+  {
+    open ? (
+      <SurveyApp client:load />
+    ) : (
+      <>
+        <SiteHeader />
+        <main class="max-w-lg mx-auto px-6 py-24 text-center">
+          <p class="font-mono text-xs text-fg-3">Closed on {SURVEY_CLOSE_LABEL}</p>
+          <h1 class="mt-4 text-[clamp(2rem,6vw,2.5rem)] font-medium leading-[1.1] tracking-[-0.02em] text-fg">
+            The 2026 survey is closed
+          </h1>
+          <p class="mt-4 text-base leading-[1.6] text-fg-2">
+            Thanks to everyone who took part. The results will be published
+            openly on this site.
+          </p>
+          <a href="/" class="btn btn-secondary mt-8">Back to home</a>
+        </main>
+      </>
+    )
+  }
 </Layout>

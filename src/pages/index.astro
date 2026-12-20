@@ -2,6 +2,9 @@
 import Layout from "../layouts/Layout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import { isSurveyOpen, SURVEY_CLOSE_LABEL } from "../data/surveyWindow";
+
+const open = isSurveyOpen();
 
 const topics = [
   "State Management",
@@ -60,7 +63,7 @@ const reasons = [
 const pad = (n: number) => String(n).padStart(2, "0");
 ---
 
-<Layout title="State of Flutter 2026">
+<Layout>
   <SiteHeader />
 
   <main>
@@ -70,9 +73,10 @@ const pad = (n: number) => String(n).padStart(2, "0");
     >
       <div class="animate-rise">
         <p class="flex items-center gap-2 font-mono text-xs text-fg-3">
-          <span class="size-1.5 rounded-full bg-amber" aria-hidden="true"
-          ></span>
-          Survey open until January 6, 2027
+          <span
+            class:list={["size-1.5 rounded-full", open ? "bg-amber" : "bg-fg-3"]}
+            aria-hidden="true"></span>
+          {open ? `Survey open until ${SURVEY_CLOSE_LABEL}` : `Survey closed on ${SURVEY_CLOSE_LABEL}`}
         </p>
         <h1
           class="mt-6 font-medium text-fg text-[clamp(2.5rem,5.5vw,4.25rem)] leading-[1.04] tracking-[-0.03em]"

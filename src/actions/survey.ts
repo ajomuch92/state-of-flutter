@@ -2,9 +2,16 @@ import { ActionError, defineAction } from "astro:actions";
 import type { Questions, Surveys } from "../models/schemas";
 
 import { createPB } from "../data";
+import { isSurveyOpen } from "../data/surveyWindow";
 import { z } from "astro/zod";
 
 // ── Helpers ────────────────────────────────────────────────────
+
+function assertOpen() {
+  if (!isSurveyOpen()) {
+    throw new ActionError({ code: "FORBIDDEN", message: "The survey is closed." });
+  }
+}
 
 function pbError(e: unknown, fallback: string): never {
   const msg = e instanceof Error ? e.message : fallback;
@@ -48,6 +55,7 @@ export const server = {
 
   createSurvey: defineAction({
     handler: async () => {
+      assertOpen();
       try {
         const pb = createPB();
         const survey = await pb.collection("surveys").create<Surveys>();
@@ -119,6 +127,7 @@ export const server = {
         .min(1),
     }),
     handler: async ({ surveyId, answers }) => {
+      assertOpen();
       try {
         const pb = createPB();
         const batch = pb.createBatch();
