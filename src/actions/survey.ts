@@ -186,4 +186,26 @@ export const server = {
       }
     },
   }),
+
+  /**
+   * Optional email to receive the results. Stored in its own collection with no link to any survey or answer.
+   */
+  subscribeToResults: defineAction({
+    input: z.object({
+      email: z.email().max(254),
+    }),
+    handler: async ({ email }) => {
+      try {
+        const pb = createPB();
+        await pb.collection("resultsSubscribers").create({ email: email.trim().toLowerCase() });
+      } catch (e) {
+        // Already on the list: answer like a new signup so the form can't be used to check who subscribed
+        const err = e as { response?: { data?: { email?: { code?: string } } } };
+        if (err.response?.data?.email?.code !== "validation_not_unique") {
+          pbError(e, "Failed to save your email.");
+        }
+      }
+      return { success: true };
+    },
+  }),
 };

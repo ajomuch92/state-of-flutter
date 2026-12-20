@@ -1,7 +1,23 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import { actions, isInputError } from 'astro:actions'
+
 defineProps<{ surveyId: string }>()
 
 defineOptions({ name: 'SurveyThankYou' })
+
+// Results email: sent through its own action so it is never linked to the answers
+const email   = ref('')
+const status  = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
+const message = ref('')
+
+async function subscribe() {
+  status.value = 'saving'
+  const { error } = await actions.subscribeToResults({ email: email.value.trim() })
+  if (!error) { status.value = 'saved'; return }
+  status.value  = 'error'
+  message.value = isInputError(error) ? 'Enter a valid email address.' : 'Your email could not be saved. Try again in a moment.'
+}
 </script>
 
 <template>
@@ -40,6 +56,33 @@ defineOptions({ name: 'SurveyThankYou' })
         </a>
         <a href="/" class="btn btn-secondary">Back to home</a>
       </div>
+
+      <form class="mt-10 pt-8 border-t border-line" @submit.prevent="subscribe" novalidate>
+        <label for="results-email" class="block text-[15px] font-medium text-fg">Get the results by email</label>
+        <p class="mt-1 text-sm leading-[1.6] text-fg-2">
+          We'll send one email when the results are published. Your email is stored apart from your answers.
+        </p>
+        <p v-if="status === 'saved'" role="status" class="mt-4 text-sm text-fg">
+          Saved. We'll email you when the results are out.
+        </p>
+        <div v-else class="mt-4 flex gap-2">
+          <input
+            id="results-email"
+            v-model="email"
+            type="email"
+            autocomplete="email"
+            maxlength="254"
+            placeholder="you@example.com"
+            :aria-invalid="status === 'error'"
+            aria-describedby="results-email-error"
+            class="flex-1 min-w-0 h-11 rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 text-[15px] text-fg placeholder:text-fg-3 transition-colors"
+          />
+          <button type="submit" :disabled="status === 'saving' || !email.trim()" class="btn btn-secondary shrink-0">
+            {{ status === 'saving' ? 'Saving…' : 'Notify me' }}
+          </button>
+        </div>
+        <p v-if="status === 'error'" id="results-email-error" role="alert" class="mt-2 text-sm text-danger">{{ message }}</p>
+      </form>
 
       <div class="mt-10 pt-8 border-t border-line">
         <p class="text-sm leading-[1.6] text-fg-2">
