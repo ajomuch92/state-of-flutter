@@ -1,0 +1,75 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+
+const sections = [
+  {
+    title: "What we store",
+    body: [
+      "Only your answers and the time you submitted them. They are linked to a random survey ID, not to you.",
+      "We don't ask for or store your name, email, account, IP address or device details. Answers are only saved when you submit the survey, and cancelling it deletes your session.",
+    ],
+  },
+  {
+    title: "What we publish",
+    body: [
+      "Results are published openly as totals and percentages. Answers to open questions may be published as written, so please don't include personal details in them.",
+    ],
+  },
+  {
+    title: "Cookies and analytics",
+    body: ["This site uses no analytics and no tracking cookies."],
+  },
+  {
+    title: "Services we rely on",
+    body: [
+      "Cloudflare hosts the site and PocketHost hosts the database. Like any web host, Cloudflare processes technical request data such as your IP address to deliver and protect the site. It is never stored with your answers.",
+      "Fonts are loaded from Google Fonts, so your browser sends your IP address to Google when the page loads.",
+    ],
+  },
+  {
+    title: "Removing your answers",
+    body: [
+      "The thank-you page shows your survey ID. If you want your answers removed, open an issue on the project's GitHub repository with that ID and they will be deleted.",
+    ],
+  },
+];
+---
+
+<Layout title="Privacy">
+  <SiteHeader />
+  <main class="max-w-2xl mx-auto px-6 py-16 lg:py-24">
+    <p class="font-mono text-xs text-fg-3">Last updated December 19, 2026</p>
+    <h1 class="mt-4 text-[clamp(2rem,5vw,2.75rem)] font-medium leading-[1.1] tracking-[-0.02em] text-fg">
+      Privacy
+    </h1>
+    <p class="mt-4 text-lg leading-[1.6] text-fg-2">
+      State of Flutter is anonymous. Here is exactly what happens to your answers.
+    </p>
+
+    <div class="mt-12 divide-y divide-line border-y border-line">
+      {
+        sections.map((s) => (
+          <section class="py-8">
+            <h2 class="text-lg font-medium text-fg">{s.title}</h2>
+            {s.body.map((p) => (
+              <p class="mt-3 text-[15px] leading-[1.7] text-fg-2">{p}</p>
+            ))}
+          </section>
+        ))
+      }
+    </div>
+
+    <p class="mt-8 text-[15px] text-fg-2">
+      Questions? <a
+        href="https://github.com/ajomuch92/state-of-flutter/issues"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="text-fg underline underline-offset-4 decoration-fg-3 hover:decoration-fg transition-colors"
+        >Open an issue on GitHub</a
+      >
+    </p>
+  </main>
+  <SiteFooter />
+</Layout>

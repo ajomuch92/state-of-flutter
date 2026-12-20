@@ -62,6 +62,9 @@ defineOptions({ name: 'SurveyThankYou' })
       <p class="mt-10 font-mono text-xs text-fg-3">
         Survey ID · <span class="select-all">{{ surveyId }}</span>
       </p>
+      <p class="mt-2 text-xs text-fg-3">
+        Keep it if you ever want your answers removed. <a href="/privacy" class="underline underline-offset-4 hover:text-fg transition-colors">Privacy</a>
+      </p>
 
     </div>
   </div>
