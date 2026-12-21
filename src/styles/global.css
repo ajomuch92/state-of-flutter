@@ -67,6 +67,15 @@ body::before {
   mask-image: radial-gradient(ellipse 120% 90% at 50% 0%, #000 40%, transparent 100%);
 }
 
+/* Line created by a click in empty space (see Layout.astro); only transform and opacity animate */
+.grid-pulse {
+  position: fixed;
+  width: 1px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgb(84 197 248), transparent);
+}
+
 /* Soft light that follows the mouse, behind the content */
 .cursor-glow {
   position: fixed;

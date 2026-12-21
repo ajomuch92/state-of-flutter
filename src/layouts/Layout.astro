@@ -3,9 +3,11 @@ import "../styles/global.css";
 
 interface Props {
   title?: string;
+  /** Lines that run along the grid on clicks in empty space; off for task pages like the survey and admin */
+  gridPulse?: boolean;
 }
 
-const { title } = Astro.props;
+const { title, gridPulse = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const fullTitle = title ? `${title} · State of Flutter` : "State of Flutter 2026";
 const description =
@@ -51,7 +53,7 @@ const ogImage = new URL("/og.png", Astro.site);
       href="https://fonts.googleapis.com/css2?family=Space+Mono&family=Syne:wght@400..600&display=swap"
     />
   </head>
-  <body class="min-h-dvh">
+  <body class="min-h-dvh" data-grid-pulse={gridPulse ? "" : undefined}>
     <div class="cursor-glow" aria-hidden="true"></div>
     <slot />
     <script>
@@ -72,6 +74,28 @@ const ogImage = new URL("/og.png", Astro.site);
         document.documentElement.addEventListener("mouseleave", () => {
           glow.style.opacity = "0";
         });
+      }
+
+      // A click on empty space lights the nearest vertical grid line, running up and down from the click
+      const GRID = 48; // matches background-size of body::before in global.css
+      if (document.body.hasAttribute("data-grid-pulse")) {
+        addEventListener("pointerdown", (e) => {
+          if (e.pointerType !== "mouse" || e.button !== 0 || !fine.matches || still.matches) return;
+          if ((e.target as Element).closest("a, button, input, textarea, select, label, summary, [role='button']")) return;
+          const height = innerHeight * 1.5;
+          const line = document.createElement("div");
+          line.className = "grid-pulse";
+          line.style.left = `${Math.round(e.clientX / GRID) * GRID}px`;
+          line.style.top = `${e.clientY - height / 2}px`;
+          line.style.height = `${height}px`;
+          document.body.append(line);
+          line
+            .animate([{ transform: "scaleY(0)", opacity: 1 }, { opacity: 1, offset: 0.4 }, { transform: "scaleY(1)", opacity: 0 }], {
+              duration: 800,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            })
+            .finished.then(() => line.remove());
+        }, { passive: true });
       }
     </script>
   </body>
