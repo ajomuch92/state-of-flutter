@@ -53,6 +53,20 @@
   }
 }
 
+/* Faint grid behind everything (under the cursor glow), fading out so it never competes with content */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(238 240 245 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(238 240 245 / 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 120% 90% at 50% 0%, #000 40%, transparent 100%);
+}
+
 /* Soft light that follows the mouse, behind the content */
 .cursor-glow {
   position: fixed;
