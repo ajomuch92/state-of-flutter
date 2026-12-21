@@ -469,6 +469,11 @@
         </div>
       </div>
 
+      <p class="mt-12 text-center text-xs leading-[1.6] text-fg-3">
+        Independent community survey, not affiliated with Google or the Flutter team.
+        <a href="/privacy" class="underline underline-offset-4 hover:text-fg transition-colors">Privacy</a>
+      </p>
+
     </div>
   </div>
 </template>
