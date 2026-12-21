@@ -1,0 +1,63 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Turnstile from "../../components/Turnstile.vue";
+import { adminLogin, getAdminPB } from "../../data/admin";
+import { verifyTurnstile } from "../../data/turnstile";
+
+if (await getAdminPB(Astro.cookies)) return Astro.redirect("/admin");
+
+let error = "";
+let email = "";
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  email = String(form.get("email") ?? "").trim();
+  const password = String(form.get("password") ?? "");
+  const token = String(form.get("cf-turnstile-response") ?? "");
+
+  if (!token || !(await verifyTurnstile(token, Astro.request.headers.get("cf-connecting-ip")))) {
+    error = "We couldn't verify you're human. Wait for the check to finish and try again.";
+  } else if (await adminLogin(Astro.cookies, email, password)) {
+    return Astro.redirect("/admin");
+  } else {
+    // Same message for unknown email and wrong password
+    error = "Wrong email or password.";
+  }
+}
+---
+
+<Layout title="Admin sign in">
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="min-h-dvh px-6 py-16 flex items-center justify-center">
+    <form method="post" class="w-full max-w-sm">
+      <p class="font-mono text-xs text-fg-3">State of Flutter · Admin</p>
+      <h1 class="mt-4 text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-fg">Sign in</h1>
+
+      <label for="email" class="mt-8 block text-sm text-fg-2">Email</label>
+      <input
+        id="email"
+        name="email"
+        type="email"
+        required
+        autocomplete="username"
+        value={email}
+        class="mt-2 w-full h-11 rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 text-[15px] text-fg transition-colors"
+      />
+
+      <label for="password" class="mt-4 block text-sm text-fg-2">Password</label>
+      <input
+        id="password"
+        name="password"
+        type="password"
+        required
+        autocomplete="current-password"
+        class="mt-2 w-full h-11 rounded-lg bg-raised border border-line focus:border-accent outline-none px-3 text-[15px] text-fg transition-colors"
+      />
+
+      <Turnstile client:load class="mt-4" />
+
+      {error && <p role="alert" class="mt-4 text-sm text-danger">{error}</p>}
+
+      <button type="submit" class="btn btn-primary mt-6 w-full">Sign in</button>
+    </form>
+  </main>
+</Layout>

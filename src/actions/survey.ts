@@ -2,6 +2,7 @@ import { ActionError, defineAction } from "astro:actions";
 import type { Questions, Surveys } from "../models/schemas";
 
 import { createPB } from "../data";
+import { getSurveyWindow } from "../data/settings";
 import { isSurveyOpen } from "../data/surveyWindow";
 import { verifyTurnstile } from "../data/turnstile";
 import { z } from "astro/zod";
@@ -33,8 +34,8 @@ async function assertHuman(token: string, request: Request) {
   }
 }
 
-function assertOpen() {
-  if (!isSurveyOpen()) {
+async function assertOpen() {
+  if (!isSurveyOpen(await getSurveyWindow())) {
     throw new ActionError({ code: "FORBIDDEN", message: "The survey is closed." });
   }
 }
@@ -81,7 +82,7 @@ export const server = {
 
   createSurvey: defineAction({
     handler: async () => {
-      assertOpen();
+      await assertOpen();
       try {
         const pb = createPB();
         const survey = await pb.collection("surveys").create<Surveys>();
@@ -155,7 +156,7 @@ export const server = {
       turnstileToken: z.string().min(1).max(2048),
     }),
     handler: async ({ surveyId, answers, turnstileToken }, context) => {
-      assertOpen();
+      await assertOpen();
       await assertHuman(turnstileToken, context.request);
       try {
         const pb = createPB();

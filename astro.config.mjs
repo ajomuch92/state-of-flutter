@@ -25,7 +25,8 @@ export default defineConfig({
   adapter: cloudflare(),
   integrations: [
     vue({ devtools: true }),
-    // /survey creates a record per visit; /results stays out while hidden (drop it once RESULTS_PUBLIC=true)
-    sitemap({ filter: (page) => !page.includes('/survey') && !page.includes('/results') }),
+    // /survey creates a record per visit, /admin is private, /results is hidden until its publishing date
+    // shortcut: the sitemap is built at deploy time, so /results joins it only if you drop it here after publishing
+    sitemap({ filter: (page) => !['/survey', '/results', '/admin'].some((path) => page.includes(path)) }),
   ]
 });
